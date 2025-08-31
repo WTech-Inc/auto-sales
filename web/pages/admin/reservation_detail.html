@@ -1,0 +1,37 @@
+<div class="reservation-detail">
+    <div class="row">
+        <div class="col-md-6">
+            <h5>用戶資訊</h5>
+            <p><strong>用戶名:</strong> {{ reservation.user.username }}</p>
+            <p><strong>郵箱:</strong> {{ reservation.user.email }}</p>
+            <p><strong>電話:</strong> {{ reservation.user.phone or '未提供' }}</p>
+        </div>
+        <div class="col-md-6">
+            <h5>電腦資訊</h5>
+            <p><strong>電腦名稱:</strong> {{ reservation.computer.name }}</p>
+            <p><strong>類型:</strong> {{ reservation.computer.type }}</p>
+            <p><strong>每小時費用:</strong> {{ reservation.computer.hourly_rate }}元</p>
+        </div>
+    </div>
+    
+    <hr>
+    
+    <div class="row">
+        <div class="col-md-6">
+            <h5>預訂詳情</h5>
+            <p><strong>開始時間:</strong> {{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }}</p>
+            <p><strong>結束時間:</strong> {{ reservation.end_time.strftime('%Y-%m-%d %H:%M') }}</p>
+            <p><strong>總時數:</strong> {{ reservation.duration }}小時</p>
+        </div>
+        <div class="col-md-6">
+            <h5>費用資訊</h5>
+            <p><strong>總費用:</strong> {{ reservation.total_cost }}元</p>
+            <p><strong>狀態:</strong> 
+                <span class="status-badge status-{{ reservation.status }}">
+                    {{ reservation.status }}
+                </span>
+            </p>
+            <p><strong>創建時間:</strong> {{ reservation.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+        </div>
+    </div>
+</div>

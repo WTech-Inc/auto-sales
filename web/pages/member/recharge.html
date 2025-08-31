@@ -1,0 +1,218 @@
+{% extends "member/base.html" %}
+
+{% block title %}帳戶充值{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-wallet"></i> 帳戶充值
+        </h3>
+    </div>
+    
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="current-balance mb-4">
+                    <h4>當前餘額: <span class="text-primary">{{ current_user.balance }}元</span></h4>
+                </div>
+                
+                <div class="recharge-options">
+                    <h5>選擇充值金額</h5>
+                    <div class="amount-buttons">
+                        <button class="btn btn-outline-primary amount-btn" data-amount="100">100元</button>
+                        <button class="btn btn-outline-primary amount-btn" data-amount="300">300元</button>
+                        <button class="btn btn-outline-primary amount-btn" data-amount="500">500元</button>
+                        <button class="btn btn-outline-primary amount-btn" data-amount="1000">1000元</button>
+                    </div>
+                    
+                    <div class="custom-amount mt-3">
+                        <label for="custom-amount" class="form-label">或自定義金額</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control" id="custom-amount" 
+                                   min="10" max="10000" placeholder="輸入充值金額">
+                            <span class="input-group-text">元</span>
+                        </div>
+                    </div>
+                    
+                    <div class="selected-amount mt-3">
+                        <h5>充值金額: <span id="selected-amount" class="text-success">0</span>元</h5>
+                    </div>
+                    
+                    <button class="btn btn-primary btn-lg w-100 mt-3" id="recharge-btn" disabled>
+                        <i class="fas fa-credit-card"></i> 前往付款
+                    </button>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="payment-info">
+                    <h5>付款說明</h5>
+                    <div class="card">
+                        <div class="card-body">
+                            <ul class="list-unstyled">
+                                <li><i class="fas fa-check text-success"></i> 即時到賬</li>
+                                <li><i class="fas fa-check text-success"></i> 安全加密</li>
+                                <li><i class="fas fa-check text-success"></i> 支持多種付款方式</li>
+                                <li><i class="fas fa-check text-success"></i> 24小時客服支持</li>
+                            </ul>
+                            
+                            <div class="alert alert-info mt-3">
+                                <small>
+                                    <i class="fas fa-info-circle"></i>
+                                    充值完成後金額將立即添加到您的賬戶餘額中
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 付款處理模態框 -->
+<div class="modal fade" id="paymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">正在處理付款</h5>
+            </div>
+            <div class="modal-body text-center">
+                <div class="spinner-border text-primary mb-3" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p>正在連接到 WBank 支付網關...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .amount-buttons {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+    
+    .amount-btn {
+        padding: 15px;
+        font-weight: 600;
+        border: 2px solid #dee2e6;
+    }
+    
+    .amount-btn:hover, .amount-btn.active {
+        border-color: #4a8fe7;
+        background-color: #4a8fe7;
+        color: white;
+    }
+    
+    .current-balance {
+        background: linear-gradient(135deg, #4a8fe7, #3a7bd5);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: center;
+    }
+    
+    .payment-info .card {
+        border: none;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    }
+    
+    .list-unstyled li {
+        padding: 5px 0;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let selectedAmount = 0;
+    const paymentModal = new bootstrap.Modal(document.getElementById('paymentModal'));
+    
+    // 金額按鈕點擊
+    document.querySelectorAll('.amount-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            // 移除其他按鈕的active類
+            document.querySelectorAll('.amount-btn').forEach(b => {
+                b.classList.remove('active');
+            });
+            
+            // 設置當前按鈕為active
+            this.classList.add('active');
+            
+            // 更新選擇金額
+            selectedAmount = parseFloat(this.dataset.amount);
+            updateSelectedAmount();
+        });
+    });
+    
+    // 自定義金額輸入
+    document.getElementById('custom-amount').addEventListener('input', function() {
+        // 移除所有按鈕的active類
+        document.querySelectorAll('.amount-btn').forEach(b => {
+            b.classList.remove('active');
+        });
+        
+        selectedAmount = parseFloat(this.value) || 0;
+        updateSelectedAmount();
+    });
+    
+    // 更新顯示的金額
+    function updateSelectedAmount() {
+        document.getElementById('selected-amount').textContent = selectedAmount.toFixed(2);
+        
+        // 啟用或禁用付款按鈕
+        const rechargeBtn = document.getElementById('recharge-btn');
+        rechargeBtn.disabled = selectedAmount <= 0;
+        
+        if (selectedAmount > 0) {
+            rechargeBtn.textContent = `前往付款 ${selectedAmount}元`;
+        } else {
+            rechargeBtn.textContent = '前往付款';
+        }
+    }
+    
+    // 付款按鈕點擊
+    document.getElementById('recharge-btn').addEventListener('click', function() {
+        if (selectedAmount <= 0) return;
+        
+        // 顯示處理中模態框
+        paymentModal.show();
+        
+        // 模擬支付處理（實際項目中這裡會重定向到支付網關）
+        setTimeout(() => {
+            processPayment(selectedAmount);
+        }, 2000);
+    });
+    
+    // 處理支付
+    function processPayment(amount) {
+        window.location.href='https://wtechhk.com/wbank/auth/v1?url=/wbank/card/page/wangtry/' + amount + '?url=http://localhost:5000/wbank/catchup/' + amount;
+    }
+    
+    function showAlert(title, type, message) {
+        // 創建並顯示提示框
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+            <strong>${title}</strong> ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.querySelector('.card-body').prepend(alertDiv);
+    }
+    
+    function resetSelection() {
+        selectedAmount = 0;
+        document.querySelectorAll('.amount-btn').forEach(b => {
+            b.classList.remove('active');
+        });
+        document.getElementById('custom-amount').value = '';
+        updateSelectedAmount();
+    }
+});
+</script>
+{% endblock %}

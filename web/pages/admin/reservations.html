@@ -1,0 +1,316 @@
+{% extends "admin/base.html" %}
+
+{% block title %}預訂管理{% endblock %}
+
+{% block content %}
+<div class="header">
+    <h1>預訂管理</h1>
+    <div class="header-actions">
+        <button class="btn btn-primary" id="filter-btn">
+            <i class="fas fa-filter"></i> 篩選
+        </button>
+        <button class="btn btn-success" id="export-btn">
+            <i class="fas fa-download"></i> 匯出
+        </button>
+    </div>
+</div>
+
+<!-- 篩選面板 -->
+<div class="card filter-panel" style="display: none; margin-bottom: 20px;">
+    <div class="card-body">
+        <form id="filter-form">
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>狀態</label>
+                        <select class="form-control" name="status">
+                            <option value="">所有狀態</option>
+                            <option value="active">使用中</option>
+                            <option value="completed">已完成</option>
+                            <option value="cancelled">已取消</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>日期範圍</label>
+                        <input type="date" class="form-control" name="start_date">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>至</label>
+                        <input type="date" class="form-control" name="end_date">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>用戶名</label>
+                        <input type="text" class="form-control" name="username" placeholder="搜尋用戶...">
+                    </div>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">套用篩選</button>
+            <button type="button" class="btn btn-secondary" id="reset-filter">重設</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">所有預訂記錄</h3>
+        <div class="header-stats">
+            <span class="stat-item">
+                <i class="fas fa-clock text-warning"></i>
+                使用中: <strong>{{ active_count }}</strong>
+            </span>
+            <span class="stat-item">
+                <i class="fas fa-check-circle text-success"></i>
+                已完成: <strong>{{ completed_count }}</strong>
+            </span>
+            <span class="stat-item">
+                <i class="fas fa-times-circle text-danger"></i>
+                已取消: <strong>{{ cancelled_count }}</strong>
+            </span>
+        </div>
+    </div>
+    
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>預訂ID</th>
+                        <th>用戶</th>
+                        <th>電腦</th>
+                        <th>開始時間</th>
+                        <th>結束時間</th>
+                        <th>時數</th>
+                        <th>費用</th>
+                        <th>狀態</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for reservation in reservations %}
+                    <tr data-id="{{ reservation.id }}">
+                        <td>{{ reservation.id }}</td>
+                            <td>
+                                <div class="user-info">
+                                    <strong>{{ reservation.user.username if reservation.user else 'N/A' }}</strong>
+                                    <small>{{ reservation.user.email if reservation.user else '' }}</small>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="computer-info">
+                                    <strong>{{ reservation.computer.name if reservation.computer else 'N/A' }}</strong>
+                                    <small>{{ reservation.computer.type if reservation.computer else '' }}</small>
+                                </div>
+                            </td>
+                        <td>{{ reservation.start_time|utc8_strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>{{ reservation.end_time|utc8_strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>{{ reservation.duration }}小時</td>
+                        <td>{{ reservation.total_cost }}元</td>
+                        <td>
+                            <span class="status-badge status-{{ reservation.status }}">
+                                {% if reservation.status == 'active' %}
+                                使用中
+                                {% elif reservation.status == 'completed' %}
+                                已完成
+                                {% elif reservation.status == 'cancelled' %}
+                                已取消
+                                {% else %}
+                                {{ reservation.status }}
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="btn-group">
+                                {% if reservation.status == 'active' %}
+                                <button class="btn btn-success btn-sm complete-btn" data-id="{{ reservation.id }}">
+                                    <i class="fas fa-check"></i> 完成
+                                </button>
+                                <button class="btn btn-danger btn-sm cancel-btn" data-id="{{ reservation.id }}">
+                                    <i class="fas fa-times"></i> 取消
+                                </button>
+                                {% endif %}
+                                <button class="btn btn-info btn-sm view-btn" data-id="{{ reservation.id }}">
+                                    <i class="fas fa-eye"></i> 詳情
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- 分頁控制 -->
+        <div class="pagination">
+            {% if pagination.has_prev %}
+                <a href="{{ url_for('admin_reservations', page=pagination.prev_num) }}" class="btn btn-sm">
+                    <i class="fas fa-chevron-left"></i> 上一頁
+                </a>
+            {% endif %}
+            
+            {% for page_num in pagination.iter_pages() %}
+                {% if page_num %}
+                    {% if page_num != pagination.page %}
+                        <a href="{{ url_for('admin_reservations', page=page_num) }}" class="btn btn-sm">{{ page_num }}</a>
+                    {% else %}
+                        <span class="btn btn-sm btn-primary">{{ page_num }}</span>
+                    {% endif %}
+                {% else %}
+                    <span class="ellipsis">...</span>
+                {% endif %}
+            {% endfor %}
+            
+            {% if pagination.has_next %}
+                <a href="{{ url_for('admin_reservations', page=pagination.next_num) }}" class="btn btn-sm">
+                    下一頁 <i class="fas fa-chevron-right"></i>
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 詳情模態框 -->
+<div class="modal fade" id="detailModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">預訂詳情</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="detail-content">
+                <!-- 詳情內容會動態載入 -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .header-actions {
+        display: flex;
+        gap: 10px;
+    }
+    
+    .header-stats {
+        display: flex;
+        gap: 20px;
+    }
+    
+    .stat-item {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+    
+    .user-info, .computer-info {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .user-info small, .computer-info small {
+        font-size: 0.8rem;
+        color: #666;
+    }
+    
+    .status-badge {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: bold;
+        color: white;
+    }
+    
+    .status-active {
+        background-color: #ffc107;
+    }
+    
+    .status-completed {
+        background-color: #28a745;
+    }
+    
+    .status-cancelled {
+        background-color: #dc3545;
+    }
+    
+    .btn-group {
+        display: flex;
+        gap: 5px;
+    }
+    
+    .table-responsive {
+        overflow-x: auto;
+    }
+    
+    .filter-panel {
+        background-color: #f8f9fa;
+    }
+    
+    @media (max-width: 768px) {
+        .header-stats {
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .btn-group {
+            flex-direction: column;
+        }
+    }
+</style>
+
+<script>
+window.onload = () => {
+    // 篩選面板切換
+    $('#filter-btn').click(function() {
+        $('.filter-panel').slideToggle();
+    });
+    
+    // 重設篩選
+    $('#reset-filter').click(function() {
+        $('#filter-form')[0].reset();
+        $('#filter-form').submit();
+    });
+    
+    // 完成預訂
+    $('.complete-btn').click(function() {
+        const reservationId = $(this).data('id');
+        if (confirm('確定要標記此預訂為已完成嗎？')) {
+            $.post(`/admin/reservation/${reservationId}/complete`, function() {
+                location.reload();
+            });
+        }
+    });
+    
+    // 取消預訂
+    $('.cancel-btn').click(function() {
+        const reservationId = $(this).data('id');
+        if (confirm('確定要取消此預訂嗎？可能會涉及退款處理。')) {
+            $.post(`/admin/reservation/${reservationId}/cancel`, function() {
+                location.reload();
+            });
+        }
+    });
+    
+    // 查看詳情
+    $('.view-btn').click(function() {
+        const reservationId = $(this).data('id');
+        $.get(`/admin/reservation/${reservationId}/detail`, function(data) {
+            $('#detail-content').html(data);
+            $('#detailModal').modal('show');
+        });
+    });
+    
+    // 匯出功能
+    $('#export-btn').click(function() {
+        const params = new URLSearchParams(window.location.search);
+        window.open(`/admin/reservations/export?${params.toString()}`, '_blank');
+    });
+};
+</script>
+{% endblock %}

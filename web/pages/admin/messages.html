@@ -1,0 +1,351 @@
+{% extends "admin/base.html" %}
+
+{% block title %}客戶訊息管理{% endblock %}
+
+{% block content %}
+<div class="header">
+    <h1>客戶訊息管理</h1>
+    <div class="header-stats">
+        <span class="stat-item">
+            <i class="fas fa-envelope"></i>
+            總訊息: <strong>{{ messages|length }}</strong>
+        </span>
+        <span class="stat-item">
+            <i class="fas fa-envelope-open"></i>
+            已讀: <strong>{{ read_count }}</strong>
+        </span>
+        <span class="stat-item">
+            <i class="fas fa-envelope"></i>
+            未讀: <strong>{{ unread_count }}</strong>
+        </span>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">所有客戶訊息</h3>
+        <div class="filter-buttons">
+            <button class="btn btn-outline-primary btn-sm active" data-filter="all">
+                全部
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" data-filter="unread">
+                未讀
+            </button>
+            <button class="btn btn-outline-success btn-sm" data-filter="read">
+                已讀
+            </button>
+        </div>
+    </div>
+    
+    <div class="card-body">
+        {% if messages %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>狀態</th>
+                        <th>姓名</th>
+                        <th>電子郵件</th>
+                        <th>電話</th>
+                        <th>訊息內容</th>
+                        <th>提交時間</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for message in messages %}
+                    <tr class="message-row {% if not message.is_read %}unread{% endif %}" 
+                        data-id="{{ message.id }}" data-read="{{ message.is_read }}">
+                        <td>
+                            {% if message.is_read %}
+                            <span class="badge bg-success">已讀</span>
+                            {% else %}
+                            <span class="badge bg-warning">未讀</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ message.name }}</td>
+                        <td>
+                            <a href="mailto:{{ message.email }}">{{ message.email }}</a>
+                        </td>
+                        <td>
+                            {% if message.phone %}
+                            <a href="tel:{{ message.phone }}">{{ message.phone }}</a>
+                            {% else %}
+                            <span class="text-muted">未提供</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="message-preview">
+                                {{ message.message|truncate(50) }}
+                                {% if message.message|length > 50 %}
+                                <button class="btn btn-link btn-sm view-more" data-bs-toggle="tooltip" title="查看完整內容">
+                                    ...更多
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>{{ message.created_at|utc8_strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <div class="btn-group">
+                                <button class="btn btn-info btn-sm view-btn" data-id="{{ message.id }}"
+                                        data-bs-toggle="tooltip" title="查看詳情">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                {% if not message.is_read %}
+                                <button class="btn btn-success btn-sm mark-read-btn" data-id="{{ message.id }}"
+                                        data-bs-toggle="tooltip" title="標記為已讀">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                {% endif %}
+                                <button class="btn btn-danger btn-sm delete-btn" data-id="{{ message.id }}"
+                                        data-bs-toggle="tooltip" title="刪除訊息">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+            <p class="text-muted">暫無客戶訊息</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 訊息詳情模態框 -->
+<div class="modal fade" id="messageDetailModal" tabindex="-1" aria-labelledby="messageDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="messageDetailModalLabel">訊息詳情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="messageDetailContent">
+                <!-- 詳情內容會動態載入 -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">關閉</button>
+                <button type="button" class="btn btn-primary reply-btn" id="replyMessage">
+                    <i class="fas fa-reply"></i> 回覆郵件
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 刪除確認模態框 -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">確認刪除</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>您確定要刪除此訊息嗎？此操作無法復原！</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-danger" id="confirmDelete">確認刪除</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .message-row.unread {
+        background-color: #f8f9fa;
+        font-weight: 500;
+    }
+    
+    .message-preview {
+        max-width: 200px;
+    }
+    
+    .header-stats {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+    }
+    
+    .stat-item {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 8px 16px;
+        background-color: #f8f9fa;
+        border-radius: 6px;
+    }
+    
+    .filter-buttons {
+        display: flex;
+        gap: 8px;
+    }
+    
+    .btn-group .btn {
+        margin-right: 5px;
+    }
+    
+    @media (max-width: 768px) {
+        .header-stats {
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .filter-buttons {
+            flex-wrap: wrap;
+        }
+        
+        .table-responsive {
+            font-size: 0.9rem;
+        }
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let currentDeleteId = null;
+    const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+    const messageDetailModal = new bootstrap.Modal(document.getElementById('messageDetailModal'));
+    
+    // 初始化工具提示
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    const tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+    
+    // 篩選功能
+    document.querySelectorAll('[data-filter]').forEach(button => {
+        button.addEventListener('click', function() {
+            const filter = this.dataset.filter;
+            
+            // 更新按鈕狀態
+            document.querySelectorAll('[data-filter]').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            this.classList.add('active');
+            
+            // 篩選訊息
+            document.querySelectorAll('.message-row').forEach(row => {
+                if (filter === 'all') {
+                    row.style.display = '';
+                } else if (filter === 'read') {
+                    row.style.display = row.dataset.read === 'True' ? '' : 'none';
+                } else if (filter === 'unread') {
+                    row.style.display = row.dataset.read === 'False' ? '' : 'none';
+                }
+            });
+        });
+    });
+    
+    // 查看訊息詳情
+    document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const messageId = this.dataset.id;
+            
+            fetch(`/admin/message/${messageId}/detail`)
+                .then(response => response.text())
+                .then(html => {
+                    document.getElementById('messageDetailContent').innerHTML = html;
+                    messageDetailModal.show();
+                    
+                    // 自動標記為已讀
+                    if (!btn.closest('tr').dataset.read === 'False') {
+                        markAsRead(messageId);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('載入訊息詳情失敗');
+                });
+        });
+    });
+    
+    // 標記為已讀
+    document.querySelectorAll('.mark-read-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const messageId = this.dataset.id;
+            markAsRead(messageId);
+        });
+    });
+    
+    // 刪除訊息
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            currentDeleteId = this.dataset.id;
+            deleteModal.show();
+        });
+    });
+    
+    // 確認刪除
+    document.getElementById('confirmDelete').addEventListener('click', function() {
+        if (currentDeleteId) {
+            fetch(`/admin/message/${currentDeleteId}/delete`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('刪除失敗: ' + (data.error || '未知錯誤'));
+                }
+            })
+            .catch(error => {
+                alert('刪除失敗: ' + error);
+            });
+        }
+        deleteModal.hide();
+    });
+    
+    // 回覆郵件
+    document.getElementById('replyMessage').addEventListener('click', function() {
+        const email = document.querySelector('#messageDetailContent [data-email]')?.dataset.email;
+        if (email) {
+            window.location.href = `mailto:${email}`;
+        }
+    });
+    
+    // 標記為已讀函數
+    function markAsRead(messageId) {
+        fetch(`/admin/message/${messageId}/mark-read`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const row = document.querySelector(`.message-row[data-id="${messageId}"]`);
+                if (row) {
+                    row.classList.remove('unread');
+                    row.dataset.read = 'True';
+                    row.querySelector('.badge').className = 'badge bg-success';
+                    row.querySelector('.badge').textContent = '已讀';
+                    row.querySelector('.mark-read-btn')?.remove();
+                    
+                    // 更新統計數字
+                    const unreadCount = document.querySelectorAll('.message-row[data-read="False"]').length;
+                    const readCount = document.querySelectorAll('.message-row[data-read="True"]').length;
+                    
+                    document.querySelector('[data-filter="unread"]').innerHTML = `未讀 (${unreadCount})`;
+                    document.querySelector('[data-filter="read"]').innerHTML = `已讀 (${readCount})`;
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+        });
+    }
+});
+</script>
+{% endblock %}

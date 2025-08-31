@@ -1,0 +1,64 @@
+<div class="message-detail">
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <h6>客戶資訊</h6>
+            <div class="card">
+                <div class="card-body">
+                    <p><strong>姓名:</strong> {{ message.name }}</p>
+                    <p><strong>電子郵件:</strong> 
+                        <a href="mailto:{{ message.email }}" data-email="{{ message.email }}">
+                            {{ message.email }}
+                        </a>
+                    </p>
+                    <p><strong>電話:</strong> 
+                        {% if message.phone %}
+                        <a href="tel:{{ message.phone }}">{{ message.phone }}</a>
+                        {% else %}
+                        <span class="text-muted">未提供</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <h6>訊息資訊</h6>
+            <div class="card">
+                <div class="card-body">
+                    <p><strong>提交時間:</strong> {{ message.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                    <p><strong>狀態:</strong> 
+                        {% if message.is_read %}
+                        <span class="badge bg-success">已讀</span>
+                        {% else %}
+                        <span class="badge bg-warning">未讀</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-12">
+            <h6>訊息內容</h6>
+            <div class="card">
+                <div class="card-body">
+                    <div class="message-content">
+                        {{ message.message|nl2br }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .message-content {
+        white-space: pre-wrap;
+        line-height: 1.6;
+    }
+    
+    .card {
+        margin-bottom: 1rem;
+    }
+</style>

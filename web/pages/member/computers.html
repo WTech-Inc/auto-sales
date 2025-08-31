@@ -1,0 +1,149 @@
+{% extends "member/base.html" %}
+
+{% block title %}電腦列表{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3 class="card-title">可用電腦列表</h3>
+    
+    <div class="computer-filter">
+        <select id="type-filter" class="form-control">
+            <option value="all">所有類型</option>
+            <option value="normal">普通區</option>
+            <option value="gaming">電競區</option>
+            <option value="vip">VIP包廂</option>
+        </select>
+        
+        <select id="status-filter" class="form-control">
+            <option value="available">僅顯示可用</option>
+            <option value="all">顯示全部</option>
+        </select>
+    </div>
+    
+    <div class="computer-list">
+        {% for computer in computers %}
+        <div class="computer-card" data-type="{{ computer.type }}" data-status="{{ computer.status }}">
+            <div class="computer-image">
+                <img src="{{ url_for('static', filename='images/computers/' + computer.type + '.jpg') }}" alt="{{ computer.name }}">
+                <span class="status-badge {% if computer.status == 'available' %}status-active{% else %}status-inactive{% endif %}">
+                    {{ computer.status }}
+                </span>
+            </div>
+            
+            <div class="computer-info">
+                <h4>{{ computer.name }}</h4>
+                <p class="computer-type">{{ computer.type }}</p>
+                <p class="computer-specs">{{ computer.specs }}</p>
+                <p class="computer-rate">每小時 {{ computer.hourly_rate }}元</p>
+                
+                {% if computer.status == 'available' %}
+                <a onclick="fetch('/reserve', {method: 'POST', headers: {'Content-Type':'application/json'},body: JSON.stringify({ 'computer_id': '{{computer.id}}', hours: 1})});" class="btn btn-primary">立即預約</a>
+                {% else %}
+                <button class="btn btn-disabled" disabled>暫時不可用</button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+    .computer-filter {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+    
+    .form-control {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    
+    .computer-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 20px;
+    }
+    
+    .computer-card {
+        background-color: white;
+        border-radius: 5px;
+        overflow: hidden;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .computer-image {
+        position: relative;
+        height: 180px;
+    }
+    
+    .computer-image img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    .status-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+    }
+    
+    .computer-info {
+        padding: 15px;
+    }
+    
+    .computer-info h4 {
+        margin-bottom: 5px;
+        color: var(--secondary);
+    }
+    
+    .computer-type {
+        color: var(--primary);
+        font-weight: bold;
+        margin-bottom: 10px;
+    }
+    
+    .computer-specs {
+        color: #666;
+        font-size: 0.9rem;
+        margin-bottom: 10px;
+    }
+    
+    .computer-rate {
+        font-weight: bold;
+        margin-bottom: 15px;
+    }
+    
+    .btn-disabled {
+        background-color: #ddd;
+        color: #999;
+        cursor: not-allowed;
+    }
+</style>
+
+<script>
+$(document).ready(function() {
+    // 電腦過濾功能
+    $('#type-filter, #status-filter').change(function() {
+        const type = $('#type-filter').val();
+        const status = $('#status-filter').val();
+        
+        $('.computer-card').each(function() {
+            const cardType = $(this).data('type');
+            const cardStatus = $(this).data('status');
+            
+            const typeMatch = type === 'all' || cardType === type;
+            const statusMatch = status === 'all' || cardStatus === 'available';
+            
+            if (typeMatch && statusMatch) {
+                $(this).show();
+            } else {
+                $(this).hide();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

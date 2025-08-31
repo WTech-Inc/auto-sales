@@ -1,0 +1,153 @@
+{% extends "admin/base.html" %}
+
+{% block title %}網管帳號登記{% endblock %}
+
+{% block content %}
+<div class="header">
+    <h1>網管帳號登記</h1>
+    <p class="text-muted">僅限系統管理員註冊使用</p>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form id="adminRegisterForm" method="POST" action="{{ url_for('admin_register') }}">
+            <!-- 錯誤訊息顯示 -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="alert-container">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }}">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <div class="form-group">
+                <label for="username">管理員帳號</label>
+                <input type="text" class="form-control" id="username" name="username" required
+                       pattern="[a-zA-Z0-9]{4,20}" title="請使用4-20位英文字母和數字">
+                <small class="form-text text-muted">4-20位英文字母和數字組合</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="email">電子郵件</label>
+                <input type="email" class="form-control" id="email" name="email" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">密碼</label>
+                <input type="password" class="form-control" id="password" name="password" required
+                       minlength="8" pattern="^(?=.*[A-Za-z])(?=.*\d).{8,}$"
+                       title="至少8個字符，包含字母和數字">
+                <small class="form-text text-muted">至少8個字符，包含字母和數字</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="confirm_password">確認密碼</label>
+                <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="invite_code">管理員邀請碼</label>
+                <input type="password" class="form-control" id="invite_code" name="invite_code" required>
+                <small class="form-text text-muted">請向系統管理員索取</small>
+            </div>
+            
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary btn-block">
+                    <i class="fas fa-user-shield"></i> 註冊管理員帳號
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    #adminRegisterForm {
+        max-width: 500px;
+        margin: 0 auto;
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .alert-container {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-control {
+        height: 45px;
+        border-radius: 4px;
+    }
+    
+    .btn-block {
+        height: 45px;
+        font-size: 1.1rem;
+    }
+    
+    /* 密碼強度指示器 */
+    .password-strength {
+        height: 5px;
+        margin-top: 5px;
+        background-color: #eee;
+        border-radius: 3px;
+        overflow: hidden;
+    }
+    
+    .password-strength-bar {
+        height: 100%;
+        width: 0%;
+        transition: width 0.3s;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('adminRegisterForm');
+    const passwordInput = document.getElementById('password');
+    const confirmPasswordInput = document.getElementById('confirm_password');
+    
+    // 密碼匹配驗證
+    form.addEventListener('submit', function(e) {
+        if (passwordInput.value !== confirmPasswordInput.value) {
+            e.preventDefault();
+            alert('兩次輸入的密碼不一致！');
+            confirmPasswordInput.focus();
+        }
+        
+        // 可以添加更多前端驗證
+    });
+    
+    // 密碼強度指示器 (可選)
+    passwordInput.addEventListener('input', function() {
+        const password = this.value;
+        const strength = calculatePasswordStrength(password);
+        updateStrengthIndicator(strength);
+    });
+    
+    function calculatePasswordStrength(password) {
+        // 簡單的密碼強度計算
+        let strength = 0;
+        if (password.length >= 8) strength++;
+        if (/[A-Z]/.test(password)) strength++;
+        if (/[0-9]/.test(password)) strength++;
+        if (/[^A-Za-z0-9]/.test(password)) strength++;
+        return strength;
+    }
+    
+    function updateStrengthIndicator(strength) {
+        const indicator = document.querySelector('.password-strength-bar');
+        const colors = ['#ff0000', '#ff5e00', '#ffbb00', '#a4ff00', '#00ff00'];
+        const width = strength * 25;
+        
+        if (indicator) {
+            indicator.style.width = width + '%';
+            indicator.style.backgroundColor = colors[Math.min(strength, 4)];
+        }
+    }
+});
+</script>
+{% endblock %}

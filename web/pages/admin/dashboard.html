@@ -1,0 +1,105 @@
+{% extends "admin/base.html" %}
+
+{% block title %}管理儀表板{% endblock %}
+
+{% block content %}
+<div class="header">
+    <h1>系統儀表板</h1>
+    <div class="user-info">
+        <img src="{{ url_for('static', filename='images/user.png') }}" alt="用戶頭像">
+        <span>{{ session.username }}</span>
+    </div>
+</div>
+
+<div class="row">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">系統概覽</h3>
+        </div>
+        <div class="card-body">
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-value">{{ total_users }}</div>
+                    <div class="stat-label">註冊會員</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">{{ total_computers }}</div>
+                    <div class="stat-label">電腦總數</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">{{ active_reservations }}</div>
+                    <div class="stat-label">使用中電腦</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">{{ unread_messages }}</div>
+                    <div class="stat-label">未讀訊息</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">最近預約</h3>
+            <a href="{{ url_for('admin_reservations') }}" class="btn btn-primary btn-sm">查看全部</a>
+        </div>
+        <div class="card-body">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>會員</th>
+                        <th>電腦</th>
+                        <th>開始時間</th>
+                        <th>結束時間</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for reservation in recent_reservations %}
+                    <tr>
+                        <td>{{ User.query.get(reservation.user_id).username }}</td>
+                        <td>{{ Computer.query.get(reservation.computer_id).name }}</td>
+                        <td>{{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>{{ reservation.end_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <span class="status-badge status-{{ reservation.status }}">
+                                {{ reservation.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+    }
+    
+    .stat-item {
+        background-color: #f9f9f9;
+        padding: 20px;
+        border-radius: 5px;
+        text-align: center;
+    }
+    
+    .stat-value {
+        font-size: 2rem;
+        font-weight: bold;
+        color: var(--primary);
+        margin-bottom: 5px;
+    }
+    
+    .stat-label {
+        color: #666;
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,192 @@
+{% extends "member/base.html" %}
+
+{% block title %}消費記錄{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-history"></i> 消費記錄
+        </h3>
+        <div class="filter-options">
+            <select id="type-filter" class="form-select form-select-sm">
+                <option value="all">所有類型</option>
+                <option value="active">充值記錄</option>
+                <option value="completed">上機消費</option>
+                <option value="cancelled">退款記錄</option>
+            </select>
+            <input type="month" id="month-filter" class="form-control form-control-sm">
+        </div>
+    </div>
+    
+    <div class="card-body">
+        {% if transactions %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>交易時間</th>
+                        <th>交易類型</th>
+                        <th>金額</th>
+                        <th>描述</th>
+                        <th>狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transaction in transactions %}
+                    <tr data-type="{{ transaction.status }}">
+                        <td>{{ transaction.created_at|utc8_strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            {% if transaction.status == 'active' %}
+                            <span class="badge bg-success"><font style='color: rgb(0,255,0);'>充值</font></span>
+                            {% elif transaction.status == 'completed' %}
+                            <span class="badge bg-primary"><font style='color: rgb(255,0,0);'>上機消費</font></span>
+                            {% elif transaction.status == 'cancelled' %}
+                            <span class="badge bg-warning"><font style='color: rgb(0,255,0);'>退款</font></span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ transaction.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="{% if transaction.total_cost > 0 %}text-success{% else %}text-danger{% endif %}">
+                            {% if transaction.status == 'cancelled' %}<font style='color: rgb(0,255,0);'>+{{ transaction.total_cost }}元</font>
+                            {% elif transaction.status == 'active' %}<font style='color: rgb(0,255,0);'>+{{ transaction.total_cost }}元</font>
+                            {% elif transaction.status == 'completed' %}<font style='color: rgb(255,0,0);'>-{{ transaction.total_cost }}元</font>
+                            {% endif %}
+                        </td>
+                        <td>{{ transaction.status }}</td>
+                        <td>
+                            <span class="badge bg-success">已完成</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- 分頁控制 -->
+        <div class="pagination">
+            {% if pagination.has_prev %}
+                <a href="{{ url_for('member_history', page=pagination.prev_num) }}" class="btn btn-sm">
+                    <i class="fas fa-chevron-left"></i> 上一頁
+                </a>
+            {% endif %}
+            
+            {% for page_num in pagination.iter_pages() %}
+                {% if page_num %}
+                    {% if page_num != pagination.page %}
+                        <a href="{{ url_for('member_history', page=page_num) }}" class="btn btn-sm">{{ page_num }}</a>
+                    {% else %}
+                        <span class="btn btn-sm btn-primary">{{ page_num }}</span>
+                    {% endif %}
+                {% else %}
+                    <span class="ellipsis">...</span>
+                {% endif %}
+            {% endfor %}
+            
+            {% if pagination.has_next %}
+                <a href="{{ url_for('member_history', page=pagination.next_num) }}" class="btn btn-sm">
+                    下一頁 <i class="fas fa-chevron-right"></i>
+                </a>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+            <p class="text-muted">暫無消費記錄</p>
+            <a href="{{ url_for('computer_list') }}" class="btn btn-primary">開始消費</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 15px;
+    }
+    
+    .filter-options {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+    
+    .form-select-sm, .form-control-sm {
+        width: auto;
+    }
+    
+    .table th {
+        border-top: none;
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .text-success {
+        font-weight: 600;
+    }
+    
+    .text-danger {
+        font-weight: 600;
+    }
+    
+    .pagination {
+        display: flex;
+        justify-content: center;
+        margin-top: 20px;
+        gap: 5px;
+    }
+    
+    @media (max-width: 768px) {
+        .card-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        
+        .filter-options {
+            justify-content: center;
+        }
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 交易類型篩選
+    const typeFilter = document.getElementById('type-filter');
+    const monthFilter = document.getElementById('month-filter');
+    
+    function filterTransactions() {
+        const type = typeFilter.value;
+        const month = monthFilter.value;
+        
+        document.querySelectorAll('tbody tr').forEach(row => {
+            let show = true;
+            
+            // 類型篩選
+            if (type !== 'all' && row.dataset.type !== type) {
+                show = false;
+            }
+            
+            // 月份篩選
+            if (month) {
+                const date = row.querySelector('td:first-child').textContent;
+                if (!date.startsWith(month)) {
+                    show = false;
+                }
+            }
+            
+            row.style.display = show ? '' : 'none';
+        });
+    }
+    
+    typeFilter.addEventListener('change', filterTransactions);
+    monthFilter.addEventListener('change', filterTransactions);
+    
+    // 設置當前月份為預設值
+    const now = new Date();
+    monthFilter.value = now.toISOString().slice(0, 7);
+});
+</script>
+{% endblock %}

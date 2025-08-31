@@ -1,0 +1,260 @@
+{% extends "admin/base.html" %}
+
+{% block title %}電腦管理{% endblock %}
+
+{% block head %}
+{{ super() }}
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="header">
+    <h1>電腦設備管理</h1>
+    <button class="btn btn-primary" id="add-computer-btn">
+        <i class="fas fa-plus"></i> 新增電腦
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">所有電腦設備</h3>
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="搜尋電腦...">
+            <button class="btn btn-primary btn-sm" id="search-btn">搜尋</button>
+        </div>
+    </div>
+    
+    <!-- 電腦列表表格 -->
+    <div class="card-body" id="computer-list-section">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>電腦名稱</th>
+                    <th>類型</th>
+                    <th>狀態</th>
+                    <th>每小時費用</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for computer in computers %}
+                <tr data-id="{{ computer.id }}">
+                    <td>{{ computer.id }}</td>
+                    <td class="editable" data-field="name">{{ computer.name }}</td>
+                    <td class="editable" data-field="type">
+                        <select class="form-control-sm type-select">
+                            <option value="normal" {% if computer.type == 'normal' %}selected{% endif %}>普通區</option>
+                            <option value="gaming" {% if computer.type == 'gaming' %}selected{% endif %}>電競區</option>
+                            <option value="vip" {% if computer.type == 'vip' %}selected{% endif %}>VIP包廂</option>
+                        </select>
+                    </td>
+                    <td class="editable" data-field="status">
+                        <select class="form-control-sm status-select">
+                            <option value="available" {% if computer.status == 'available' %}selected{% endif %}>可用</option>
+                            <option value="in_use" {% if computer.status == 'in_use' %}selected{% endif %}>使用中</option>
+                            <option value="maintenance" {% if computer.status == 'maintenance' %}selected{% endif %}>維護中</option>
+                        </select>
+                    </td>
+                    <td class="editable" data-field="hourly_rate">
+                        <input type="number" class="form-control-sm rate-input" value="{{ computer.hourly_rate }}">
+                    </td>
+                    <td>
+                        <button class="btn btn-success btn-sm save-btn" style="display:none;">
+                            <i class="fas fa-save"></i> 儲存
+                        </button>
+                        <button class="btn btn-danger btn-sm delete-btn">
+                            <i class="fas fa-trash"></i> 刪除
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- 新增電腦表單 (初始隱藏) -->
+    <div class="card-body" id="add-computer-section" style="display:none;">
+        <h4>新增電腦設備</h4>
+        <form id="add-computer-form">
+            <div class="form-group">
+                <label>電腦名稱</label>
+                <input type="text" class="form-control" id="new-name" required>
+            </div>
+            <div class="form-group">
+                <label>類型</label>
+                <select class="form-control" id="new-type">
+                    <option value="normal">普通區</option>
+                    <option value="gaming">電競區</option>
+                    <option value="vip">VIP包廂</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>狀態</label>
+                <select class="form-control" id="new-status">
+                    <option value="available">可用</option>
+                    <option value="maintenance">維護中</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>每小時費用</label>
+                <input type="number" class="form-control" id="new-rate" value="30" required>
+            </div>
+            <div class="form-group">
+                <label>硬體規格</label>
+                <textarea class="form-control" id="new-specs" rows="3"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">確認新增</button>
+            <button type="button" class="btn btn-secondary" id="cancel-add">取消</button>
+        </form>
+    </div>
+</div>
+
+<!-- 刪除確認模態框 -->
+<div class="modal fade" id="deleteModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">確認刪除</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>您確定要刪除此電腦設備嗎？此操作無法復原！</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-danger" id="confirm-delete">確認刪除</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* 狀態標籤樣式 */
+    .status-badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 3px;
+        font-size: 12px;
+        font-weight: bold;
+    }
+    
+    /* 表格內表單元素樣式 */
+    .form-control-sm {
+        padding: 0.25rem 0.5rem;
+        height: auto;
+        width: auto;
+        display: inline-block;
+    }
+    
+    /* 操作按鈕間距 */
+    .btn-sm {
+        margin-right: 5px;
+    }
+    
+    /* 響應式表格 */
+    @media (max-width: 768px) {
+        .table-responsive {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+        }
+    }
+</style>
+
+<script>
+window.onload = () => {
+    var currentDeleteId = null;
+    
+    // 顯示/隱藏新增電腦表單
+    $('#add-computer-btn').click(function() {
+        $('#computer-list-section').hide();
+        $('#add-computer-section').show();
+    });
+    
+    $('#cancel-add').click(function() {
+        $('#add-computer-section').hide();
+        $('#computer-list-section').show();
+    });
+    
+    // 刪除按鈕點擊事件
+    $('.delete-btn').click(function() {
+        currentDeleteId = $(this).closest('tr').data('id');
+        $('#deleteModal').modal('show');
+    });
+    
+    // 確認刪除
+    $('#confirm-delete').click(function() {
+        if (currentDeleteId) {
+            $.ajax({
+                url: '/admin/computer/' + currentDeleteId + '/delete',
+                method: 'POST',
+                success: function() {
+                    location.reload();
+                },
+                error: function(xhr) {
+                    alert('刪除失敗: ' + xhr.responseText);
+                }
+            });
+        }
+        $('#deleteModal').modal('hide');
+    });
+    
+    // 當編輯欄位變化時顯示儲存按鈕
+    $('.editable select, .editable input').change(function() {
+        $(this).closest('tr').find('.save-btn').show();
+    });
+    
+    // 儲存修改
+    $('.save-btn').click(function() {
+        var row = $(this).closest('tr');
+        var computerId = row.data('id');
+        var data = {
+            name: row.find('[data-field="name"]').text(),
+            type: row.find('.type-select').val(),
+            status: row.find('.status-select').val(),
+            hourly_rate: row.find('.rate-input').val()
+        };
+        
+        $.ajax({
+            url: '/admin/computer/' + computerId + '/edit',
+            method: 'POST',
+            data: data,
+            success: function() {
+                row.find('.save-btn').hide();
+                alert('修改已儲存');
+            },
+            error: function(xhr) {
+                alert('儲存失敗: ' + xhr.responseText);
+            }
+        });
+    });
+    
+    // 新增電腦表單提交
+    $('#add-computer-form').submit(function(e) {
+        e.preventDefault();
+        var data = {
+            name: $('#new-name').val(),
+            type: $('#new-type').val(),
+            status: $('#new-status').val(),
+            hourly_rate: $('#new-rate').val(),
+            specs: $('#new-specs').val()
+        };
+        
+        $.ajax({
+            url: '/admin/computer/add',
+            method: 'POST',
+            data: data,
+            success: function() {
+                location.reload();
+            },
+            error: function(xhr) {
+                alert('新增失敗: ' + xhr.responseText);
+            }
+        });
+    });
+};
+</script>
+{% endblock %}

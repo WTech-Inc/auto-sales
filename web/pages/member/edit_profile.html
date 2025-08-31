@@ -1,0 +1,140 @@
+{% extends "member/base.html" %}
+
+{% block title %}修改資料{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-user-edit"></i> 修改個人資料
+        </h3>
+    </div>
+    
+    <div class="card-body">
+        <form id="profile-form" method="POST" action="{{ url_for('member_edit_profile') }}">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="username">用戶名</label>
+                        <input type="text" class="form-control" id="username" 
+                               value="{{ current_user.username }}" disabled>
+                        <small class="form-text text-muted">用戶名無法修改</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="email">電子郵件 *</label>
+                        <input type="email" class="form-control" id="email" name="email"
+                               value="{{ current_user.email }}" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="phone">電話號碼</label>
+                        <input type="tel" class="form-control" id="phone" name="phone"
+                               value="{{ current_user.phone or '' }}"
+                               pattern="[0-9]{8,10}" title="請輸入有效的電話號碼">
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="current_password">當前密碼（如需修改密碼請填寫）</label>
+                        <input type="password" class="form-control" id="current_password" name="current_password">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="new_password">新密碼</label>
+                        <input type="password" class="form-control" id="new_password" name="new_password"
+                               minlength="8" pattern="^(?=.*[A-Za-z])(?=.*\d).{8,}$"
+                               title="至少8個字符，包含字母和數字">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="confirm_password">確認新密碼</label>
+                        <input type="password" class="form-control" id="confirm_password" name="confirm_password">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-group mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> 儲存變更
+                </button>
+                <a href="{{ url_for('member_dashboard') }}" class="btn btn-secondary">取消</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    label {
+        font-weight: 500;
+        margin-bottom: 0.5rem;
+        color: #495057;
+    }
+    
+    .form-control:disabled {
+        background-color: #f8f9fa;
+        opacity: 0.7;
+    }
+    
+    .btn {
+        min-width: 120px;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('profile-form');
+    const newPassword = document.getElementById('new_password');
+    const confirmPassword = document.getElementById('confirm_password');
+    const currentPassword = document.getElementById('current_password');
+    
+    form.addEventListener('submit', function(e) {
+        let isValid = true;
+        
+        // 檢查密碼匹配
+        if (newPassword.value !== confirmPassword.value) {
+            alert('新密碼與確認密碼不一致！');
+            confirmPassword.focus();
+            isValid = false;
+        }
+        
+        // 如果填寫了新密碼，必須填寫當前密碼
+        if (newPassword.value && !currentPassword.value) {
+            alert('修改密碼需要填寫當前密碼！');
+            currentPassword.focus();
+            isValid = false;
+        }
+        
+        if (!isValid) {
+            e.preventDefault();
+        }
+    });
+    
+    // 實時密碼強度檢查
+    newPassword.addEventListener('input', function() {
+        const password = this.value;
+        const strength = calculatePasswordStrength(password);
+        updatePasswordStrengthIndicator(strength);
+    });
+    
+    function calculatePasswordStrength(password) {
+        let strength = 0;
+        if (password.length >= 8) strength++;
+        if (/[A-Z]/.test(password)) strength++;
+        if (/[0-9]/.test(password)) strength++;
+        if (/[^A-Za-z0-9]/.test(password)) strength++;
+        return strength;
+    }
+    
+    function updatePasswordStrengthIndicator(strength) {
+        // 可以添加密碼強度視覺化
+        console.log('Password strength:', strength);
+    }
+});
+</script>
+{% endblock %}

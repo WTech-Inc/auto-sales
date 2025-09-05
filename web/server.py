@@ -556,6 +556,14 @@ def admin_reservations():
 def complete_reservation(reservation_id):
     reservation = Reservation.query.get_or_404(reservation_id)
     
+    if reservation is None: return jsonify({'error': '找不到預訂ID'}), 400
+
+    r = Reservation.query.filter_by(id=reservation_id).first()
+    if r.computer_id == 'wc1005': # 這裏電腦編號ID 按照實況 需要時變換
+        reservation.status = 'completed'
+        db.session.commit()
+        return jsonify({'success': True})
+
     if reservation.status != 'active':
         return jsonify({'error': '只能完成使用中的預訂'}), 400
     
@@ -820,4 +828,4 @@ def check_admin_account():
 # 在應用啟動時調用
 if __name__ == '__main__':
     #check_admin_account()
-    app.run(host='172.27.144.1', debug=True)
+    app.run(host='0.0.0.0', debug=True)

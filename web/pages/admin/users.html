@@ -258,7 +258,10 @@ window.onload = () => {
                     location.reload();
                 },
                 error: function(xhr) {
-                    alert('刪除失敗: ' + xhr.responseText);
+                    alert("刪除失敗: " + xhr.responseJSON.error);
+                    /*alert('刪除失敗: ' +   xhr.responseText.replace(/\\u[\dA-Fa-f]{4}/gi, 
+    match => String.fromCharCode(parseInt(match.replace(/\\u/g, ''), 16))
+)); */
                 }
             });
         }

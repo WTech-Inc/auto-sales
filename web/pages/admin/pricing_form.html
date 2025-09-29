@@ -1,0 +1,143 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if plan %}--編輯價格方案{% else %}--新增價格方案{% endif %}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">{% if plan %}編輯價格方案{% else %}新增價格方案{% endif %}</h3>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            <div class="form-group">
+                <label for="plan_name">方案名稱 *</label>
+                <input type="text" class="form-control" id="plan_name" name="plan_name" 
+                       value="{{ plan.plan_name if plan }}" required
+                       placeholder="例如: 標準方案、VIP方案、包日方案">
+            </div>
+            
+            <div class="form-group">
+                <label for="price">價格 *</label>
+                <input type="text" class="form-control" id="price" name="price" 
+                       value="{{ plan.price if plan }}" required 
+                       placeholder="例如: 30元/小時、200元/日、1000元/月">
+            </div>
+            
+            <div class="form-group">
+                <label for="discount">優惠資訊</label>
+                <input type="text" class="form-control" id="discount" name="discount" 
+                       value="{{ plan.discount if plan }}" 
+                       placeholder="例如: 買三送一、首次體驗8折、會員9折">
+            </div>
+            
+            <div class="form-group">
+                <label for="category">分類</label>
+                <select class="form-control" id="category" name="category">
+                    <option value="標準方案" {% if plan and plan.category == '標準方案' %}selected{% endif %}>標準方案</option>
+                    <option value="進階方案" {% if plan and plan.category == '進階方案' %}selected{% endif %}>進階方案</option>
+                    <option value="VIP方案" {% if plan and plan.category == 'VIP方案' %}selected{% endif %}>VIP方案</option>
+                    <option value="包時方案" {% if plan and plan.category == '包時方案' %}selected{% endif %}>包時方案</option>
+                    <option value="包日方案" {% if plan and plan.category == '包日方案' %}selected{% endif %}>包日方案</option>
+                    <option value="包月方案" {% if plan and plan.category == '包月方案' %}selected{% endif %}>包月方案</option>
+                    <option value="團體方案" {% if plan and plan.category == '團體方案' %}selected{% endif %}>團體方案</option>
+                    <option value="學生方案" {% if plan and plan.category == '學生方案' %}selected{% endif %}>學生方案</option>
+                    <option value="企業方案" {% if plan and plan.category == '企業方案' %}selected{% endif %}>企業方案</option>
+                    <option value="會員方案" {% if plan and plan.category == '會員方案' %}selected{% endif %}>會員方案</option>
+                    <option value="儲值方案" {% if plan and plan.category == '儲值方案' %}selected{% endif %}>儲值方案</option>
+                    <option value="其他" {% if plan and plan.category == '其他' %}selected{% endif %}>其他</option>
+                </select>
+                <small class="form-text text-muted">或直接輸入自定義分類名稱</small>
+                <input type="text" class="form-control mt-2" id="custom_category" name="custom_category" 
+                       placeholder="自定義分類名稱" style="display: none;">
+            </div>
+            
+            <div class="form-group">
+                <label for="display_order">顯示順序</label>
+                <input type="number" class="form-control" id="display_order" name="display_order" 
+                       value="{{ plan.display_order if plan else 0 }}"
+                       placeholder="數字越小顯示越前面">
+            </div>
+            
+            <div class="form-group">
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="is_active" name="is_active" 
+                           value="true" {% if not plan or plan.is_active %}checked{% endif %}>
+                    <label class="form-check-label" for="is_active">啟用此價格方案</label>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary">{% if plan %}更新{% else %}新增{% endif %}價格方案</button>
+            <a href="{{ url_for('admin_pricing') }}" class="btn btn-secondary">取消</a>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const categorySelect = document.getElementById('category');
+    const customCategoryInput = document.getElementById('custom_category');
+    
+    categorySelect.addEventListener('change', function() {
+        if (this.value === '其他') {
+            customCategoryInput.style.display = 'block';
+            customCategoryInput.required = true;
+        } else {
+            customCategoryInput.style.display = 'none';
+            customCategoryInput.required = false;
+            customCategoryInput.value = '';
+        }
+    });
+    
+    // 初始化狀態
+    if (categorySelect.value === '其他') {
+        customCategoryInput.style.display = 'block';
+        customCategoryInput.required = true;
+    }
+    
+    // 表單提交前處理自定義分類
+    document.querySelector('form').addEventListener('submit', function(e) {
+        if (categorySelect.value === '其他' && customCategoryInput.value.trim() !== '') {
+            // 創建一個隱藏欄位來傳遞最終的分類值
+            const hiddenInput = document.createElement('input');
+            hiddenInput.type = 'hidden';
+            hiddenInput.name = 'category';
+            hiddenInput.value = customCategoryInput.value.trim();
+            this.appendChild(hiddenInput);
+        }
+    });
+});
+</script>
+
+<style>
+.form-control {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.form-group {
+    margin-bottom: 15px;
+}
+
+.form-check {
+    display: flex;
+    align-items: center;
+}
+
+.form-check-input {
+    margin-right: 8px;
+}
+
+.form-text {
+    font-size: 12px;
+    color: #6c757d;
+}
+
+.mt-2 {
+    margin-top: 8px;
+}
+</style>
+{% endblock %}

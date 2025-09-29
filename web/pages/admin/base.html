@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>泓網網吧管理系統 - {% block title %}{% endblock %}</title>
+    {% set data = '' | load_store_data %}
+    <title>{{ data.storeName }} - 管理系統{% block title %}{% endblock %}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <style>
         :root {
@@ -216,11 +217,12 @@
     {% block css %}{% endblock %}
 </head>
 <body>
+    {% set data = '' | load_store_data %}
     <div class="admin-container">
         <!-- 側邊欄 -->
         <div class="sidebar">
             <div class="sidebar-header">
-                <h2>泓網網吧管理系統</h2>
+                <h2>{{data.storeName}}管理系統</h2>
                 <p>歡迎, {{ session.username }}</p>
             </div>
             
@@ -235,7 +237,7 @@
                 </a>
                 <a href="{{ url_for('admin_computers') }}" class="menu-item {% if request.endpoint == 'admin_computers' %}active{% endif %}">
                     <i class="fas fa-desktop"></i>
-                    <span>電腦管理</span>
+                    <span>{% if data.storeType == 'computer' %}電腦管理  {%else%} 房間管理 {%endif%}</span>
                 </a>
                 <a href="{{ url_for('admin_reservations') }}" class="menu-item {% if request.endpoint == 'admin_reservations' %}active{% endif %}">
                     <i class="fas fa-calendar-alt"></i>
@@ -248,6 +250,20 @@
                 <a href="{{ url_for('logout') }}" class="menu-item">
                     <i class="fas fa-sign-out-alt"></i>
                     <span>登出系統</span>
+                </a>
+                <br><br><br><br><br>
+                <!-- 主頁管理 -->
+                <a href="{{ url_for('admin_services') }}" class="menu-item {% if request.endpoint == 'admin_services' %}active{% endif %}">
+                    <i class="fas fa-list-alt"></i>
+                    <span>服務項目管理</span>
+                </a>
+                <a href="{{ url_for('admin_pricing') }}" class="menu-item {% if request.endpoint == 'admin_pricing' %}active{% endif %}">
+                    <i class="fas fa-table"></i>
+                    <span>收費方案管理</span>
+                </a>
+                <a href="{{ url_for('admin_contents') }}" class="menu-item {% if request.endpoint == 'admin_contents' %}active{% endif %}">
+                    <i class="fas fa-file-alt"></i>
+                    <span>頁面內容管理</span>
                 </a>
             </div>
         </div>

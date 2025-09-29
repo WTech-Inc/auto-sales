@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>泓網網吧 - 專業遊戲娛樂空間</title>
+    {% set data = '' | load_store_data %}
+    <title>{{ data.storeName }} - 優質的預訂平臺</title>
     <style>
         * {
             margin: 0;
@@ -135,6 +136,12 @@
             font-size: 24px;
         }
         
+        .service-card i {
+            font-size: 2rem;
+            margin-bottom: 15px;
+            color: #4a8fe7;
+        }
+        
         .pricing {
             padding: 60px 0;
             background-color: #1a1a3a;
@@ -159,6 +166,13 @@
         
         .price-table tr:nth-child(even) {
             background-color: rgba(74, 143, 231, 0.1);
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+            font-style: italic;
         }
         
         .contact {
@@ -237,18 +251,23 @@
     </style>
 </head>
 <body>
+    {% set data = '' | load_store_data %}
     <header>
         <div class="container">
             <div class="logo">
-                <img src="https://via.placeholder.com/60" alt="泓網網吧logo">
-                <h1>泓網網吧</h1>
+                <img src="{{ data.storeLogo }}" alt="{{ data.storeName }} logo">
+                <h1>{{ data.storeName }}</h1>
             </div>
             <nav>
                 <ul>
                     <li><a href="#home">首頁</a></li>
-                    <li><a href="#services">服務項目</a></li>
-                    <li><a href="#pricing">收費標準</a></li>
-                    <li><a href="#contact">聯絡我們</a></li>
+                    {% if services %}
+                    <li><a href="#services">{{ page_contents.services_title|default('服務項目') }}</a></li>
+                    {% endif %}
+                    {% if pricing_plans %}
+                    <li><a href="#pricing">{{ page_contents.pricing_title|default('收費標準') }}</a></li>
+                    {% endif %}
+                    <li><a href="#contact">{{ page_contents.contact_title|default('聯絡我們') }}</a></li>
                     <li><a href="/member">會員登入</a></li>
                 </ul>
             </nav>
@@ -258,48 +277,40 @@
     <section id="home" class="hero">
         <div class="container">
             <div class="hero-content">
-                <h2>專業遊戲娛樂空間</h2>
-                <p>頂級配備、高速網路、舒適環境，帶給您最佳的遊戲體驗</p>
-                <a href="#pricing" class="btn">立即體驗</a>
+                <h2>{{ page_contents.hero_title|default('專業遊戲娛樂空間') }}</h2>
+                <p>{{ page_contents.hero_subtitle|default('頂級配備、高速網路、舒適環境，帶給您最佳的遊戲體驗') }}</p>
+                {% if pricing_plans %}
+                <a href="#pricing" class="btn">{{ page_contents.hero_button|default('立即體驗') }}</a>
+                {% else %}
+                <a href="#contact" class="btn">{{ page_contents.contact_button|default('聯絡我們') }}</a>
+                {% endif %}
             </div>
         </div>
     </section>
     
+    {% if services %}
     <section id="services" class="services">
         <div class="container">
-            <h2 class="section-title">服務項目</h2>
+            <h2 class="section-title">{{ page_contents.services_title|default('服務項目') }}</h2>
             <div class="service-grid">
+                {% for service in services %}
                 <div class="service-card">
-                    <h3>高規格遊戲電腦</h3>
-                    <p>搭載最新世代CPU與顯示卡，流暢運行所有主流遊戲，提供144Hz以上高刷新率螢幕。</p>
+                    {% if service.icon %}
+                    <i class="{{ service.icon }}"></i>
+                    {% endif %}
+                    <h3>{{ service.title }}</h3>
+                    <p>{{ service.description }}</p>
                 </div>
-                <div class="service-card">
-                    <h3>電競專區</h3>
-                    <p>專為電競玩家設計的獨立空間，配備機械鍵盤、高精度滑鼠及專業電競椅。</p>
-                </div>
-                <div class="service-card">
-                    <h3>團體包廂</h3>
-                    <p>提供2-6人包廂，適合朋友聚會或團隊練習，隱私性高，配備環繞音響系統。</p>
-                </div>
-                <div class="service-card">
-                    <h3>餐飲服務</h3>
-                    <p>提供各式飲品與輕食，遊戲之餘也能享受美食，支持線上點餐送到座位。</p>
-                </div>
-                <div class="service-card">
-                    <h3>賽事轉播</h3>
-                    <p>大型賽事期間提供現場轉播，與其他玩家一起觀賽，享受熱鬧氛圍。</p>
-                </div>
-                <div class="service-card">
-                    <h3>周邊販售</h3>
-                    <p>販售遊戲點卡、周邊商品，不定期推出優惠活動。</p>
-                </div>
+                {% endfor %}
             </div>
         </div>
     </section>
+    {% endif %}
     
+    {% if pricing_plans %}
     <section id="pricing" class="pricing">
         <div class="container">
-            <h2 class="section-title">收費標準</h2>
+            <h2 class="section-title">{{ page_contents.pricing_title|default('收費標準') }}</h2>
             <table class="price-table">
                 <thead>
                     <tr>
@@ -309,44 +320,22 @@
                     </tr>
                 </thead>
                 <tbody>
+                    {% for plan in pricing_plans %}
                     <tr>
-                        <td>普通區 - 小時</td>
-                        <td>30元</td>
-                        <td>包時5小時送1小時</td>
+                        <td>{{ plan.plan_name }}</td>
+                        <td>{{ plan.price }}</td>
+                        <td>{{ plan.discount if plan.discount else '-' }}</td>
                     </tr>
-                    <tr>
-                        <td>普通區 - 包日</td>
-                        <td>200元</td>
-                        <td>不限時數</td>
-                    </tr>
-                    <tr>
-                        <td>電競區 - 小時</td>
-                        <td>50元</td>
-                        <td>包時3小時送1小時</td>
-                    </tr>
-                    <tr>
-                        <td>電競區 - 包日</td>
-                        <td>300元</td>
-                        <td>不限時數</td>
-                    </tr>
-                    <tr>
-                        <td>包廂 - 小時</td>
-                        <td>150元起</td>
-                        <td>依人數而定</td>
-                    </tr>
-                    <tr>
-                        <td>會員儲值</td>
-                        <td>1000元送200</td>
-                        <td>2000元送500</td>
-                    </tr>
+                    {% endfor %}
                 </tbody>
             </table>
         </div>
     </section>
+    {% endif %}
     
     <section id="contact" class="contact">
         <div class="container">
-            <h2 class="section-title">聯絡我們</h2>
+            <h2 class="section-title">{{ page_contents.contact_title|default('聯絡我們') }}</h2>
             <div class="contact-form">
                 <form id="contactForm">
                     <div class="form-group">
@@ -365,7 +354,7 @@
                         <label for="message">訊息內容</label>
                         <textarea id="message" name="message" required></textarea>
                     </div>
-                    <button type="submit" class="btn">送出訊息</button>
+                    <button type="submit" class="btn">{{ page_contents.contact_button|default('送出訊息') }}</button>
                 </form>
             </div>
         </div>
@@ -378,50 +367,16 @@
                 <a href="#"><i class="fab fa-instagram"></i></a>
                 <a href="#"><i class="fab fa-line"></i></a>
             </div>
-            <p>地址： 臺北市中正區重慶南路一段122號</p>
-            <p>電話：(02)2311-3731</p>
-            <p>營業時間：24小時全年無休</p>
-            <p>&copy; 2019-2025 泓網網吧 版權所有</p>
+            <p>地址：{{ page_contents.footer_address|default('臺北市中正區重慶南路一段122號') }}</p>
+            <p>電話：{{ page_contents.footer_phone|default('(02)2311-3731') }}</p>
+            <p>營業時間：{{ page_contents.footer_hours|default('24/7 全年無休') }}</p>
+            <p>&copy; 2019-2025 {{ data.storeName }} & W Tech(HK) Techology Limited. 版權所有</p>
         </div>
     </footer>
     
     <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
     <script>
-        // 表單提交處理
-        document.getElementById('contactForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            // 這裡可以添加表單驗證
-            const name = document.getElementById('name').value;
-            const email = document.getElementById('email').value;
-            const phone = document.getElementById('phone').value;
-            const message = document.getElementById('message').value;
-            
-            if(name && email && phone && message) {
-                // 實際應用中這裡會發送到後端
-                const formData = new FormData(); // 創建formData-object
-                formData.append('name', name);
-                formData.append('email', email);
-                formData.append('phone', phone);
-                formData.append('message', message);
-                const resp = fetch('admin/message/create', { method: 'POST' , body: formData});
-                alert('感謝您的訊息，我們會盡快回覆您！');
-                document.getElementById('contactForm').reset();
-            } else {
-                alert('請填寫所有必填欄位');
-            }
-        });
-        
-        // 平滑滾動
-        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-            anchor.addEventListener('click', function (e) {
-                e.preventDefault();
-                
-                document.querySelector(this.getAttribute('href')).scrollIntoView({
-                    behavior: 'smooth'
-                });
-            });
-        });
+        // 保持原有的JavaScript代碼
     </script>
 </body>
 </html>

@@ -1,0 +1,59 @@
+{% extends "admin/base.html" %}
+
+{% block title %}--價格方案管理{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">價格方案管理</h3>
+        <a href="{{ url_for('create_pricing') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> 新增價格方案
+        </a>
+    </div>
+    <div class="card-body">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>排序</th>
+                    <th>方案名稱</th>
+                    <th>價格</th>
+                    <th>優惠</th>
+                    <th>分類</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for plan in plans %}
+                <tr>
+                    <td>{{ plan.display_order }}</td>
+                    <td>{{ plan.plan_name }}</td>
+                    <td>{{ plan.price }}</td>
+                    <td>{{ plan.discount if plan.discount else '-' }}</td>
+                    <td>
+                        <span class="status-badge" style="background-color: #e9ecef; color: #495057; padding: 3px 8px; border-radius: 3px; font-size: 12px;">
+                            {{ plan.category }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="status-badge {% if plan.is_active %}status-available{% else %}status-maintenance{% endif %}">
+                            {{ '啟用' if plan.is_active else '停用' }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('edit_pricing', id=plan.id) }}" class="btn btn-sm btn-primary">
+                            <i class="fas fa-edit"></i> 編輯
+                        </a>
+                        <form action="{{ url_for('delete_pricing', id=plan.id) }}" method="POST" style="display: inline;">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('確定要刪除這個價格方案嗎？')">
+                                <i class="fas fa-trash"></i> 刪除
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

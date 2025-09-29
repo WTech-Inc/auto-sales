@@ -2,9 +2,10 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, Response
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import joinedload
+from sqlalchemy import text
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta, timezone
-import os ,csv ,re
+import os ,csv ,re, json
 from pathlib import Path
 from io import StringIO
 
@@ -47,6 +48,17 @@ def utc8_strftime_filter(dt, format_str='%Y-%m-%d %H:%M'):
     return utc8_time.strftime(format_str)
 
 db = SQLAlchemy(app)
+
+@app.template_filter('load_store_data')
+def load_store_data_filter(filename=os.path.join(os.path.abspath(os.path.dirname(__file__)), 'static', 'data/store.json')):
+    """加載本平臺數據的 template filter"""
+    try:
+        with open(os.path.join(os.path.abspath(os.path.dirname(__file__)), 'static', 'data/store.json'), 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data
+    except Exception as e:
+        print(f"加載商店數據失敗: {e}")
+        return {}
 
 # 資料庫模型
 class User(db.Model):
@@ -99,6 +111,38 @@ class ContactMessage(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     is_read = db.Column(db.Boolean, default=False)
 
+# 頁面建立的資料表
+class HomeService(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    icon = db.Column(db.String(50))  # Font Awesome 圖標類名
+    display_order = db.Column(db.Integer, default=0)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class PricingPlan(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    plan_name = db.Column(db.String(100), nullable=False)
+    price = db.Column(db.String(50), nullable=False)
+    discount = db.Column(db.String(100))
+    category = db.Column(db.String(50))
+    display_order = db.Column(db.Integer, default=0)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+class PageContent(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    content_key = db.Column(db.String(100), nullable=False, unique=True)
+    content_value = db.Column(db.Text, nullable=False)
+    content_type = db.Column(db.String(50), default='text')  # text, html, json
+    description = db.Column(db.String(200))  # 說明這個內容的用途
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
 # 創建資料庫表
 with app.app_context():
     db.create_all()
@@ -120,7 +164,17 @@ with app.app_context():
 # 路由
 @app.route('/')
 def home():
-    return render_template('index.html')
+    services = HomeService.query.filter_by(is_active=True).order_by(HomeService.display_order).all()
+    pricing_plans = PricingPlan.query.filter_by(is_active=True).order_by(PricingPlan.display_order).all()
+    page_contents = {}
+    contents = PageContent.query.filter_by(is_active=True).all()
+    for content in contents:
+        page_contents[content.content_key] = content.content_value
+    
+    return render_template('index.html', 
+                         services=services, 
+                         pricing_plans=pricing_plans,
+                         page_contents=page_contents)
 
 @app.route("/member")
 def member():
@@ -139,11 +193,12 @@ def login():
             session['username'] = user.username
             session['is_admin'] = user.is_admin
             flash('登入成功！', 'success')
+            if user.is_admin: return redirect('/admin')
             return redirect(url_for('member_dashboard'))
         else:
             flash('帳號或密碼錯誤', 'danger')
-    
-    return render_template('login.html')
+    with open(os.path.join(os.path.abspath(os.path.dirname(__file__)), 'static', 'data/store.json'), 'r', encoding='utf-8') as f: data = json.load(f)
+    return render_template('login.html', storeName=data["storeName"])
 
 @app.route('/member/register', methods=['GET', 'POST'])
 def register():
@@ -578,6 +633,12 @@ def complete_reservation(reservation_id):
 def cancel_reservation(reservation_id):
     reservation = Reservation.query.get_or_404(reservation_id)
     
+    if reservation is None: return jsonify({'error': '找不到預訂ID'}), 400
+
+    r = Reservation.query.filter_by(id=reservation_id).first()
+    if r.computer_id == 'wc1005': # 這裏電腦編號ID 按照實況 需要時變換
+        return jsonify({'error': '不能退款'})
+
     if reservation.status != 'active':
         return jsonify({'error': '只能取消使用中的預訂'}), 400
     
@@ -711,6 +772,246 @@ def create_message():
     db.session.commit()
     return jsonify({'success': True})
 
+@app.route('/admin/services')
+def admin_services():
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    services = HomeService.query.order_by(HomeService.display_order).all()
+    return render_template('admin/services.html', services=services)
+
+@app.route('/admin/services/create', methods=['GET', 'POST'])
+def create_service():
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    if request.method == 'POST':
+        try:
+            service = HomeService(
+                title=request.form['title'],
+                description=request.form['description'],
+                icon=request.form.get('icon', 'fas fa-cog'),
+                display_order=int(request.form.get('display_order', 0)),
+                is_active=request.form.get('is_active') == 'true'
+            )
+            db.session.add(service)
+            db.session.commit()
+            flash('服務項目新增成功!', 'success')
+            return redirect(url_for('admin_services'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'新增失敗: {str(e)}', 'danger')
+    
+    return render_template('admin/service_form.html')
+
+@app.route('/admin/services/<int:id>/edit', methods=['GET', 'POST'])
+def edit_service(id):
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    service = HomeService.query.get_or_404(id)
+    
+    if request.method == 'POST':
+        try:
+            service.title = request.form['title']
+            service.description = request.form['description']
+            service.icon = request.form.get('icon', 'fas fa-cog')
+            service.display_order = int(request.form.get('display_order', 0))
+            service.is_active = request.form.get('is_active') == 'true'
+            service.updated_at = datetime.utcnow()
+            
+            db.session.commit()
+            flash('服務項目更新成功!', 'success')
+            return redirect(url_for('admin_services'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'更新失敗: {str(e)}', 'danger')
+    
+    return render_template('admin/service_form.html', service=service)
+
+@app.route('/admin/services/<int:id>/delete', methods=['POST'])
+def delete_service(id):
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    service = HomeService.query.get_or_404(id)
+    try:
+        db.session.delete(service)
+        db.session.commit()
+        flash('服務項目刪除成功!', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'刪除失敗: {str(e)}', 'danger')
+    
+    return redirect(url_for('admin_services'))
+
+# 收費方案管理
+@app.route('/admin/pricing')
+def admin_pricing():
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    plans = PricingPlan.query.order_by(PricingPlan.display_order).all()
+    return render_template('admin/pricing.html', plans=plans)
+
+@app.route('/admin/pricing/create', methods=['GET', 'POST'])
+def create_pricing():
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    if request.method == 'POST':
+        try:
+            # 處理分類選擇
+            category = request.form.get('category', '標準方案')
+            custom_category = request.form.get('custom_category', '').strip()
+            
+            # 如果選擇"其他"且有自定義分類，使用自定義分類
+            if category == '其他' and custom_category:
+                category = custom_category
+            
+            plan = PricingPlan(
+                plan_name=request.form['plan_name'],
+                price=request.form['price'],
+                discount=request.form.get('discount', ''),
+                category=category,
+                display_order=int(request.form.get('display_order', 0)),
+                is_active=request.form.get('is_active') == 'true'
+            )
+            db.session.add(plan)
+            db.session.commit()
+            flash('價格方案新增成功!', 'success')
+            return redirect(url_for('admin_pricing'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'新增失敗: {str(e)}', 'danger')
+    
+    return render_template('admin/pricing_form.html')
+
+@app.route('/admin/pricing/<int:id>/edit', methods=['GET', 'POST'])
+def edit_pricing(id):
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    plan = PricingPlan.query.get_or_404(id)
+    
+    if request.method == 'POST':
+        try:
+            # 處理分類選擇
+            category = request.form.get('category', '標準方案')
+            custom_category = request.form.get('custom_category', '').strip()
+            
+            # 如果選擇"其他"且有自定義分類，使用自定義分類
+            if category == '其他' and custom_category:
+                category = custom_category
+            
+            plan.plan_name = request.form['plan_name']
+            plan.price = request.form['price']
+            plan.discount = request.form.get('discount', '')
+            plan.category = category
+            plan.display_order = int(request.form.get('display_order', 0))
+            plan.is_active = request.form.get('is_active') == 'true'
+            plan.updated_at = datetime.utcnow()
+            
+            db.session.commit()
+            flash('價格方案更新成功!', 'success')
+            return redirect(url_for('admin_pricing'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'更新失敗: {str(e)}', 'danger')
+    
+    return render_template('admin/pricing_form.html', plan=plan)
+
+@app.route('/admin/pricing/<int:id>/delete', methods=['POST'])
+def delete_pricing(id):
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    plan = PricingPlan.query.get_or_404(id)
+    try:
+        db.session.delete(plan)
+        db.session.commit()
+        flash('收費方案刪除成功!', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'刪除失敗: {str(e)}', 'danger')
+    
+    return redirect(url_for('admin_pricing'))
+
+# 可以管理及修改主頁description文字
+@app.route('/admin/contents')
+def admin_contents():
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    contents = PageContent.query.order_by(PageContent.content_key).all()
+    return render_template('admin/contents.html', contents=contents)
+
+@app.route('/admin/contents/create', methods=['GET', 'POST'])
+def create_content():
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    if request.method == 'POST':
+        try:
+            content = PageContent(
+                content_key=request.form['content_key'],
+                content_value=request.form['content_value'],
+                content_type=request.form.get('content_type', 'text'),
+                description=request.form.get('description', ''),
+                is_active=request.form.get('is_active') == 'true'
+            )
+            db.session.add(content)
+            db.session.commit()
+            flash('頁面內容新增成功!', 'success')
+            return redirect(url_for('admin_contents'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'新增失敗: {str(e)}', 'danger')
+    
+    return render_template('admin/content_form.html')
+
+@app.route('/admin/contents/<int:id>/edit', methods=['GET', 'POST'])
+def edit_content(id):
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    content = PageContent.query.get_or_404(id)
+    
+    if request.method == 'POST':
+        try:
+            content.content_key = request.form['content_key']
+            content.content_value = request.form['content_value']
+            content.content_type = request.form.get('content_type', 'text')
+            content.description = request.form.get('description', '')
+            content.is_active = request.form.get('is_active') == 'true'
+            content.updated_at = datetime.utcnow()
+            
+            db.session.commit()
+            flash('頁面內容更新成功!', 'success')
+            return redirect(url_for('admin_contents'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'更新失敗: {str(e)}', 'danger')
+    
+    return render_template('admin/content_form.html', content=content)
+
+@app.route('/admin/contents/<int:id>/delete', methods=['POST'])
+def delete_content(id):
+    if 'user_id' not in session or not session.get('is_admin'):
+        return redirect(url_for('login'))
+    
+    content = PageContent.query.get_or_404(id)
+    try:
+        db.session.delete(content)
+        db.session.commit()
+        flash('頁面內容刪除成功!', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'刪除失敗: {str(e)}', 'danger')
+    
+    return redirect(url_for('admin_contents'))
+
+# 用戶區域
 @app.route('/member/history')
 def member_history():
     page = request.args.get('page', 1, type=int)
@@ -813,19 +1114,31 @@ def inject_user():
 # 在應用啟動時檢查預設管理員帳戶
 def check_admin_account():
     with app.app_context():
-        if User.query.filter_by(is_admin=True).count() < 5:
+        with open(os.path.join(os.path.abspath(os.path.dirname(__file__)), 'static', 'data/store.json'), 'r', encoding='utf-8') as f: data = json.load(f)
+        if not User.query.filter_by(username=data['admin']).first():
             # 創建預設管理員帳戶
             admin = User(
-                username='wtech',
-                email='wtech@wnet.com',
-                password=generate_password_hash('1234'),
+                username=data['admin'],
+                email='no-reply@wnet.com',
+                password=generate_password_hash(data['adminPw']),
                 is_admin=True
             )
             db.session.add(admin)
             db.session.commit()
-            print('已創建預設管理員帳戶: admin/admin123')
+            print('已創建預設管理員帳戶: {}/{}'.format(data['admin'], data['adminPw']))
+
+def clear_all():
+    # 請注意，調用這個功能前，確保真的要刪除所有記錄.
+    with app.app_context():
+        db.session.query(User).delete()
+        db.session.query(Computer).delete()
+        db.session.query(Reservation).delete()
+        db.session.query(HomeService).delete()
+        db.session.query(PricingPlan).delete()
+        db.session.query(PageContent).delete()
+        db.session.commit()
 
 # 在應用啟動時調用
 if __name__ == '__main__':
-    #check_admin_account()
+    check_admin_account()
     app.run(host='0.0.0.0', debug=True)

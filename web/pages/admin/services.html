@@ -1,0 +1,53 @@
+{% extends "admin/base.html" %}
+
+{% block title %}服務項目管理{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">服務項目管理</h3>
+        <a href="{{ url_for('create_service') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> 新增服務項目
+        </a>
+    </div>
+    <div class="card-body">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>排序</th>
+                    <th>圖標</th>
+                    <th>標題</th>
+                    <th>描述</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for service in services %}
+                <tr>
+                    <td>{{ service.display_order }}</td>
+                    <td><i class="{{ service.icon }}"></i></td>
+                    <td>{{ service.title }}</td>
+                    <td>{{ service.description[:50] }}{% if service.description|length > 50 %}...{% endif %}</td>
+                    <td>
+                        <span class="status-badge {% if service.is_active %}status-available{% else %}status-maintenance{% endif %}">
+                            {{ '啟用' if service.is_active else '停用' }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('edit_service', id=service.id) }}" class="btn btn-sm btn-primary">
+                            <i class="fas fa-edit"></i> 編輯
+                        </a>
+                        <form action="{{ url_for('delete_service', id=service.id) }}" method="POST" style="display: inline;">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('確定要刪除這個服務項目嗎？')">
+                                <i class="fas fa-trash"></i> 刪除
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

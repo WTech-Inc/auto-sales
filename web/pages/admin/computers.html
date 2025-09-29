@@ -9,7 +9,8 @@
 
 {% block content %}
 <div class="header">
-    <h1>電腦設備管理</h1>
+    {% set data = '' | load_store_data %}
+    <h1>{% if data.storeType == 'computer' %}電腦設備管理  {%else%} 房間管理 {%endif%}管理</h1>
     <button class="btn btn-primary" id="add-computer-btn">
         <i class="fas fa-plus"></i> 新增電腦
     </button>
@@ -75,7 +76,7 @@
     
     <!-- 新增電腦表單 (初始隱藏) -->
     <div class="card-body" id="add-computer-section" style="display:none;">
-        <h4>新增電腦設備</h4>
+        <h4>新增 {% if data.storeType == 'computer' %}電腦  {%else%} 房間 {%endif%}</h4>
         <form id="add-computer-form">
             <div class="form-group">
                 <label>電腦名稱</label>

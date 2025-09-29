@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>泓網網吧 - {% block title %}{% endblock %}</title>
+    {% set data = '' | load_store_data %}
+    <title>{{ data.storeName }} - {% block title %}{% endblock %}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <style>
         :root {
@@ -159,12 +160,13 @@
     {% block css %}{% endblock %}
 </head>
 <body>
+    {% set data = '' | load_store_data %}
     <header class="member-header">
         <div class="container">
             <div class="header-content">
                 <div class="logo">
                     <img src="{{ url_for('static', filename='images/logo.png') }}" alt="泓網網吧">
-                    <h1>泓網網吧</h1>
+                    <h1>{{ data.storeName }}</h1>
                 </div>
                 <nav class="user-nav">
                     <a href="{{ url_for('member_dashboard') }}"><i class="fas fa-home"></i> 會員中心</a>

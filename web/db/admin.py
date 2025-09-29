@@ -1,7 +1,7 @@
 import sqlite3
 
-conn = sqlite3.connect('netcafe.db')
+conn = sqlite3.connect('./netcafe.db')
 
-conn.execute('select * from Users')
+conn.execute('delete from users')
 
 conn.close()
